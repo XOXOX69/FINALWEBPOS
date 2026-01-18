@@ -71,11 +71,13 @@ const CfdAdsSettings = () => {
         is_active: ad.is_active,
       });
       if (ad.media_url) {
+        const fullUrl = getMediaUrl(ad.media_url);
         setFileList([{
           uid: '-1',
           name: 'Current Media',
           status: 'done',
           url: ad.media_url,
+          thumbUrl: fullUrl,
         }]);
       }
     } else {
@@ -108,11 +110,12 @@ const CfdAdsSettings = () => {
     formData.append('duration', (values.duration || 5) * 1000); // Convert to milliseconds
     formData.append('is_active', values.is_active ? 1 : 0);
 
-    // Handle file - could be originFileObj (from Upload) or direct file (from beforeUpload)
+    // Handle file - only append if it's a new file (has originFileObj property)
     if (fileList.length > 0) {
-      const file = fileList[0].originFileObj || fileList[0];
-      if (file instanceof File) {
-        formData.append('media_file', file);
+      const file = fileList[0];
+      // Check if this is a newly uploaded file (has originFileObj) vs existing file (has url)
+      if (file.originFileObj && file.originFileObj instanceof File) {
+        formData.append('media_file', file.originFileObj);
       }
     }
 
@@ -127,7 +130,9 @@ const CfdAdsSettings = () => {
       handleCloseModal();
       dispatch(loadAllCfdAds());
     } catch (error) {
-      message.error('Failed to save advertisement');
+      console.error('Failed to save advertisement:', error);
+      const errorMsg = error?.response?.data?.message || error?.message || 'Failed to save advertisement';
+      message.error(errorMsg);
     }
   };
 
@@ -150,7 +155,12 @@ const CfdAdsSettings = () => {
   };
 
   const handlePreview = async (file) => {
-    setPreviewImage(file.url || file.thumbUrl);
+    let imageUrl = file.url || file.thumbUrl;
+    // If it's from an existing ad, construct the full URL
+    if (imageUrl && !imageUrl.startsWith('http')) {
+      imageUrl = getMediaUrl(imageUrl);
+    }
+    setPreviewImage(imageUrl);
     setPreviewOpen(true);
   };
 
@@ -196,10 +206,20 @@ const CfdAdsSettings = () => {
             src={fullUrl}
             width={80}
             height={60}
+            preview={true}
+            fallback="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMIAAADDCAYAAADQvc6ZAAAAFUlEQVR42mNk+M9QzwAEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC"
             style={{ objectFit: 'cover', borderRadius: 4 }}
           />
         ) : record.media_type === 'video' && fullUrl ? (
-          <video width={80} height={60} style={{ objectFit: 'cover', borderRadius: 4 }}>
+          <video 
+            width={80} 
+            height={60} 
+            style={{ objectFit: 'cover', borderRadius: 4 }}
+            controls
+            onError={(e) => {
+              e.target.style.display = 'none';
+            }}
+          >
             <source src={fullUrl} />
           </video>
         ) : (
@@ -368,6 +388,16 @@ const CfdAdsSettings = () => {
                 <Form.Item
                   label="Upload Media"
                   extra="Max file size: 50MB. Supported formats: JPG, PNG, GIF, MP4, WebM"
+                  rules={[
+                    {
+                      validator: (_, __) => {
+                        if (!editingAd && fileList.length === 0) {
+                          return Promise.reject('Please upload a file');
+                        }
+                        return Promise.resolve();
+                      }
+                    }
+                  ]}
                 >
                   <Upload {...uploadProps}>
                     {fileList.length < 1 && (

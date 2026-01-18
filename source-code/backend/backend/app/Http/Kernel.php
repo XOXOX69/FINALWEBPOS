@@ -4,6 +4,7 @@ namespace App\Http;
 
 use App\Http\Middleware\Authenticate;
 use App\Http\Middleware\AuthorizeMiddleware;
+use App\Http\Middleware\CfdAdsMiddleware;
 use App\Http\Middleware\FileUploader;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedirectIfAuthenticated;
@@ -48,6 +49,7 @@ class Kernel extends HttpKernel
         'fileUploader' => FileUploader::class,
         'storeFilter' => StoreMiddleware::class,
         'tenant' => \App\Http\Middleware\TenantMiddleware::class,
+        'cfd-ads' => CfdAdsMiddleware::class,
     ];
 
     /**
